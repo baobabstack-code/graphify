@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const rawId = request.nextUrl.searchParams.get("installation_id");
   const target = new URL(appUrl("/dashboard/repos"));
 
-  if (!githubAppConfigured() || !rawId || !/^\d+$/.test(rawId)) {
+  if (!(await githubAppConfigured()) || !rawId || !/^\d+$/.test(rawId)) {
     target.searchParams.set("error", "invalid_installation");
     return NextResponse.redirect(target);
   }
