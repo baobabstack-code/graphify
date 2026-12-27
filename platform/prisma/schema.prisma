@@ -22,9 +22,11 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  accounts      Account[]
-  sessions      Session[]
-  authTokens    AuthToken[]
+  accounts            Account[]
+  sessions            Session[]
+  authTokens          AuthToken[]
+  githubInstallations GitHubInstallation[]
+  repositories        Repository[]
 }
 
 // OAuth accounts (GitHub, Google) linked to a user. Shape required by Auth.js.
@@ -86,4 +88,82 @@ model AuthToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose])
+}
+
+// A GitHub App installation linked to a user account (enables private repo access + push webhooks).
+model GitHubInstallation {
+  id             String   @id @default(cuid())
+  installationId BigInt   @unique
+  accountLogin   String
+  accountType    String   @default("User")
+  userId         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum RepoStatus {
+  PENDING
+  QUEUED
+  INDEXING
+  READY
+  FAILED
+}
+
+model Repository {
+  id             String     @id @default(cuid())
+  userId         String
+  installationId BigInt?
+  githubRepoId   BigInt?
+  owner          String
+  name           String
+  fullName       String
+  defaultBranch  String     @default("main")
+  isPrivate      Boolean    @default(false)
+  status         RepoStatus @default(QUEUED)
+  lastCommitSha  String?
+  lastIndexedAt  DateTime?
+  lastError      String?
+  nodeCount      Int        @default(0)
+  edgeCount      Int        @default(0)
+  communityCount Int        @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs IndexJob[]
+
+  @@unique([userId, fullName])
+  @@index([fullName])
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+// Postgres-backed job queue picked up by the Python Graphify worker via FOR UPDATE SKIP LOCKED.
+model IndexJob {
+  id           String    @id @default(cuid())
+  repositoryId String
+  status       JobStatus @default(QUEUED)
+  trigger      String    @default("manual")
+  commitSha    String?
+  attempts     Int       @default(0)
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  error        String?
+  logs         String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([repositoryId, createdAt])
 }
