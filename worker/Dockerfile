@@ -18,6 +18,6 @@ RUN useradd --create-home --uid 10001 worker \
     && mkdir -p /data/repos \
     && chown -R worker:worker /data /app
 
-ENV DATA_DIR=/data PYTHONUNBUFFERED=1
+ENV DATA_DIR=/data PYTHONUNBUFFERED=1 PGSSLROOTCERT=system
 
 CMD ["sh", "-c", "mkdir -p /data/repos && chown -R 10001:10001 /data && exec su -s /bin/sh worker -c 'exec python /app/worker/main.py'"]
