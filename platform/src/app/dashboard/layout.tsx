@@ -3,6 +3,8 @@ import { auth } from "@/auth";
 import { logoutAction } from "@/app/actions/auth";
 import { Logo } from "@/components/logo";
 import { APP_NAME } from "@/lib/config";
+import { db } from "@/lib/db";
+import { isAdminUser } from "@/lib/plans";
 import { NavLinks } from "./nav";
 
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
@@ -10,13 +12,19 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
   if (!session?.user) redirect("/login?callbackUrl=/dashboard");
   const { name, email, image } = session.user;
 
+  const dbUser = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: { role: true, email: true },
+  });
+  const admin = isAdminUser(dbUser);
+
   return (
     <div className="flex flex-1">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-white/10 bg-zinc-950 p-4 md:flex">
         <div className="mb-8 px-2">
           <Logo name={APP_NAME} />
         </div>
-        <NavLinks />
+        <NavLinks isAdmin={admin} />
         <div className="mt-auto border-t border-white/10 pt-4">
           <div className="flex items-center gap-3 px-2">
             {image ? (

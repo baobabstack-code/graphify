@@ -31,7 +31,10 @@ export function AskClient({ repos }: { repos: RepoOption[] }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isAll = repoId === "all";
   const activeRepo = repos.find((r) => r.id === repoId) ?? repos[0];
+  const totalNodes = isAll ? repos.reduce((s, r) => s + r.nodeCount, 0) : activeRepo.nodeCount;
+  const totalCommunities = isAll ? repos.reduce((s, r) => s + r.communityCount, 0) : activeRepo.communityCount;
 
   const handleAsk = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +53,8 @@ export function AskClient({ repos }: { repos: RepoOption[] }) {
     setLoading(true);
 
     try {
-      const res = await fetch(`/api/repos/${repoId}/ask`, {
+      const endpoint = isAll ? "/api/repos/all/ask" : `/api/repos/${repoId}/ask`;
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -87,6 +91,23 @@ export function AskClient({ repos }: { repos: RepoOption[] }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
+          {repos.length > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                setRepoId("all");
+                setMessages([]);
+                setError(null);
+              }}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                isAll
+                  ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+                  : "border-white/10 bg-white/[0.02] text-zinc-400 hover:text-white"
+              }`}
+            >
+              All repositories ({repos.length})
+            </button>
+          )}
           {repos.map((r) => (
             <button
               key={r.id}
@@ -107,8 +128,8 @@ export function AskClient({ repos }: { repos: RepoOption[] }) {
           ))}
         </div>
         <span className="text-xs text-zinc-500">
-          {activeRepo.nodeCount.toLocaleString()} nodes ·{" "}
-          {activeRepo.communityCount.toLocaleString()} communities
+          {totalNodes.toLocaleString()} nodes ·{" "}
+          {totalCommunities.toLocaleString()} communities
         </span>
       </div>
 

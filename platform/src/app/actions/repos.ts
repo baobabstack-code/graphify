@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { fetchPublicRepoMeta, parseGitHubRepoInput } from "@/lib/github-app";
+import { getUserEntitlements } from "@/lib/plans";
 
 export type RepoActionState = { error?: string; message?: string } | undefined;
 
@@ -39,6 +40,19 @@ export async function addPublicRepoAction(_: RepoActionState, form: FormData): P
 
   const fullName = meta.full_name;
   const branch = branchOverride || meta.default_branch || "main";
+
+  const existing = await db.repository.findUnique({
+    where: { userId_fullName: { userId, fullName } },
+    select: { id: true },
+  });
+  if (!existing) {
+    const quota = await getUserEntitlements(userId);
+    if (quota.repoCount >= quota.maxRepos) {
+      return {
+        error: `You reached your ${quota.planLabel} plan limit of ${quota.maxRepos} repositories. Remove a repo or upgrade to Pro.`,
+      };
+    }
+  }
 
   const repo = await db.repository.upsert({
     where: { userId_fullName: { userId, fullName } },

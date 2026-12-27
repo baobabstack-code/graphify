@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { getUserEntitlements } from "@/lib/plans";
 
 export type CreateKeyState = {
   error?: string;
@@ -23,6 +24,13 @@ export async function createApiKeyAction(
   const name = String(formData.get("name") ?? "").trim();
   if (!name || name.length > 64) {
     return { error: "Provide a key name (1–64 characters)." };
+  }
+
+  const quota = await getUserEntitlements(session.user.id);
+  if (quota.activeKeyCount >= quota.maxKeys) {
+    return {
+      error: `You reached your ${quota.planLabel} plan limit of ${quota.maxKeys} active API keys. Revoke an unused key or upgrade to Pro.`,
+    };
   }
 
   const rawToken = `bcm_${randomBytes(24).toString("base64url")}`;

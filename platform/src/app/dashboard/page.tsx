@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { getUserEntitlements } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 const STEPS = [
   { title: "Connect GitHub", body: "Add public repos now or install our GitHub App for private repos.", phase: "Live" },
-  { title: "Explore", body: "Browse the wiki and interactive graph for each repo.", phase: "Phase 3" },
-  { title: "Connect your AI tools", body: "Create a key and plug in Cursor, Claude Code, Gemini CLI or Antigravity.", phase: "Phase 4" },
+  { title: "Explore & Search", body: "Browse the wiki, interactive graph, and cross-repo symbol search.", phase: "Live" },
+  { title: "Connect your AI tools", body: "Create a personal key and plug in Cursor, Claude Code, Gemini CLI, OpenHands, or Antigravity.", phase: "Live" },
 ];
 
 export default async function DashboardPage() {
@@ -16,11 +17,14 @@ export default async function DashboardPage() {
   const userId = session!.user.id;
   const firstName = session?.user?.name?.split(" ")[0];
 
-  const repos = await db.repository.findMany({
-    where: { userId },
-    orderBy: { updatedAt: "desc" },
-    take: 5,
-  });
+  const [repos, quota] = await Promise.all([
+    db.repository.findMany({
+      where: { userId },
+      orderBy: { updatedAt: "desc" },
+      take: 5,
+    }),
+    getUserEntitlements(userId),
+  ]);
 
   const readyCount = repos.filter((r) => r.status === "READY").length;
   const totalNodes = repos.reduce((sum, r) => sum + r.nodeCount, 0);
@@ -29,8 +33,15 @@ export default async function DashboardPage() {
     <div className="mx-auto max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Welcome{firstName ? `, ${firstName}` : ""} 👋</h1>
-          <p className="mt-1 text-zinc-400">Manage your connected repositories and code maps.</p>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-semibold">Welcome{firstName ? `, ${firstName}` : ""} 👋</h1>
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300 ring-1 ring-emerald-500/30">
+              {quota.planLabel}
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-zinc-400">
+            {quota.repoCount} / {quota.maxRepos} repositories · {quota.activeKeyCount} / {quota.maxKeys} active MCP keys
+          </p>
         </div>
         <Link
           href="/dashboard/repos"

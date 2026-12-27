@@ -12,6 +12,7 @@ interface ApiKeyItem {
   name: string;
   prefix: string;
   createdAt: string;
+  lastUsedAt: string | null;
   revokedAt: string | null;
 }
 
@@ -140,6 +141,7 @@ export function KeysManager({
                   <div className="font-medium text-white">{k.name}</div>
                   <div className="mt-0.5 font-mono text-[11px] text-zinc-400">
                     {k.prefix} · Created {new Date(k.createdAt).toLocaleDateString()}
+                    {k.lastUsedAt ? ` · Last used ${new Date(k.lastUsedAt).toLocaleString()}` : " · Never used"}
                   </div>
                 </div>
                 <button

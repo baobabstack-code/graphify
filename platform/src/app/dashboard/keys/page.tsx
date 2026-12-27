@@ -17,21 +17,22 @@ export default async function KeysPage() {
       name: true,
       prefix: true,
       createdAt: true,
+      lastUsedAt: true,
       revokedAt: true,
     },
   });
 
   const mcpUrl =
     process.env.NEXT_PUBLIC_GRAPHIFY_MCP_URL ||
-    "https://mcp.baobabstack.duckdns.org/mcp";
+    `${(process.env.AUTH_URL || process.env.APP_URL || "https://graphify.baobabstack.duckdns.org").replace(/\/$/, "")}/api/mcp`;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-white">AI Tool Keys &amp; MCP</h1>
         <p className="mt-1 text-sm text-zinc-400">
-          Manage API keys and connect OpenHands, Claude Code, Cursor, or Hermes Agent to your
-          Graphify MCP endpoint (<code className="text-emerald-400">{mcpUrl}</code>).
+          Manage personal API keys scoped strictly to your indexed repositories via your MCP endpoint (
+          <code className="text-emerald-400">{mcpUrl}</code>).
         </p>
       </div>
 
@@ -42,6 +43,7 @@ export default async function KeysPage() {
           name: k.name,
           prefix: k.prefix,
           createdAt: k.createdAt.toISOString(),
+          lastUsedAt: k.lastUsedAt ? k.lastUsedAt.toISOString() : null,
           revokedAt: k.revokedAt ? k.revokedAt.toISOString() : null,
         }))}
       />

@@ -3,37 +3,39 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const LINKS = [
-  { href: "/dashboard", label: "Overview", ready: true },
-  { href: "/dashboard/repos", label: "Repositories", ready: true },
-  { href: "/dashboard/wiki", label: "Wiki", ready: true },
-  { href: "/dashboard/graph", label: "Graph", ready: true },
-  { href: "/dashboard/chat", label: "Ask", ready: true },
-  { href: "/dashboard/keys", label: "AI tool keys", ready: true },
+const BASE_LINKS = [
+  { href: "/dashboard", label: "Overview" },
+  { href: "/dashboard/repos", label: "Repositories" },
+  { href: "/dashboard/search", label: "Search" },
+  { href: "/dashboard/wiki", label: "Wiki" },
+  { href: "/dashboard/graph", label: "Graph" },
+  { href: "/dashboard/chat", label: "Ask" },
+  { href: "/dashboard/keys", label: "AI tool keys" },
 ];
 
-export function NavLinks() {
+export function NavLinks({ isAdmin = false }: { isAdmin?: boolean }) {
   const pathname = usePathname();
+  const links = isAdmin ? [...BASE_LINKS, { href: "/dashboard/admin", label: "Admin" }] : BASE_LINKS;
+
   return (
     <nav className="space-y-1">
-      {LINKS.map((l) =>
-        l.ready ? (
+      {links.map((l) => {
+        const active =
+          l.href === "/dashboard"
+            ? pathname === "/dashboard"
+            : pathname === l.href || pathname.startsWith(`${l.href}/`);
+        return (
           <Link
             key={l.href}
             href={l.href}
             className={`block rounded-lg px-3 py-2 text-sm ${
-              pathname === l.href ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-white"
+              active ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-white"
             }`}
           >
             {l.label}
           </Link>
-        ) : (
-          <span key={l.href} className="flex cursor-not-allowed items-center justify-between rounded-lg px-3 py-2 text-sm text-zinc-600">
-            {l.label}
-            <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] uppercase tracking-wide">soon</span>
-          </span>
-        ),
-      )}
+        );
+      })}
     </nav>
   );
 }
