@@ -27,6 +27,7 @@ model User {
   authTokens          AuthToken[]
   githubInstallations GitHubInstallation[]
   repositories        Repository[]
+  apiKeys             ApiKey[]
 }
 
 // OAuth accounts (GitHub, Google) linked to a user. Shape required by Auth.js.
@@ -166,4 +167,21 @@ model IndexJob {
 
   @@index([status, createdAt])
   @@index([repositoryId, createdAt])
+}
+
+// Personal API keys for connecting AI tools (OpenHands, Claude Code, Cursor, Hermes) to Graphify MCP.
+// Only a SHA-256 hash of the key is stored; the raw token is shown once on creation.
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  prefix     String
+  keyHash    String    @unique
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
 }

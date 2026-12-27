@@ -6,10 +6,10 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/dashboard", label: "Overview", ready: true },
   { href: "/dashboard/repos", label: "Repositories", ready: true },
-  { href: "/dashboard/wiki", label: "Wiki", ready: false },
-  { href: "/dashboard/graph", label: "Graph", ready: false },
-  { href: "/dashboard/chat", label: "Ask", ready: false },
-  { href: "/dashboard/keys", label: "AI tool keys", ready: false },
+  { href: "/dashboard/wiki", label: "Wiki", ready: true },
+  { href: "/dashboard/graph", label: "Graph", ready: true },
+  { href: "/dashboard/chat", label: "Ask", ready: true },
+  { href: "/dashboard/keys", label: "AI tool keys", ready: true },
 ];
 
 export function NavLinks() {
