@@ -37,17 +37,35 @@ def scrub(text: str) -> str:
     return TOKEN_PATTERN.sub("x-access-token:***@", text)
 
 
+def _load_github_app_creds() -> tuple[str, str]:
+    app_id = GITHUB_APP_ID
+    private_key = GITHUB_APP_PRIVATE_KEY
+    if app_id and private_key:
+        return app_id, private_key
+    if DATABASE_URL:
+        try:
+            with psycopg.connect(DATABASE_URL) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        'SELECT "appId", "privateKey" FROM "GitHubAppConfig" WHERE id = %s',
+                        ("default",),
+                    )
+                    row = cur.fetchone()
+                    if row and row[0] and row[1]:
+                        return str(row[0]).strip(), str(row[1]).strip()
+        except Exception as exc:
+            log.warning("Could not load GitHubAppConfig from DB: %s", exc)
+    return app_id, private_key
+
+
 def get_installation_token(installation_id: int) -> str:
-    if not GITHUB_APP_ID or not GITHUB_APP_PRIVATE_KEY:
+    app_id, raw_key = _load_github_app_creds()
+    if not app_id or not raw_key:
         raise RuntimeError("GitHub App credentials are not configured on the worker")
-    key = (
-        GITHUB_APP_PRIVATE_KEY.replace("\\n", "\n")
-        if "\\n" in GITHUB_APP_PRIVATE_KEY
-        else GITHUB_APP_PRIVATE_KEY
-    )
+    key = raw_key.replace("\\n", "\n") if "\\n" in raw_key else raw_key
     now = int(time.time())
     app_jwt = jwt.encode(
-        {"iat": now - 60, "exp": now + 9 * 60, "iss": GITHUB_APP_ID},
+        {"iat": now - 60, "exp": now + 9 * 60, "iss": app_id},
         key,
         algorithm="RS256",
     )

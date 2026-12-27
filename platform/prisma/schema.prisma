@@ -185,3 +185,15 @@ model ApiKey {
 
   @@index([userId, revokedAt])
 }
+
+// Singleton storing GitHub App credentials created via the 1-click GitHub App Manifest flow
+// (used as fallback when GITHUB_APP_* env vars are not manually set).
+model GitHubAppConfig {
+  id            String   @id @default("default")
+  appId         String
+  slug          String
+  privateKey    String
+  webhookSecret String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}

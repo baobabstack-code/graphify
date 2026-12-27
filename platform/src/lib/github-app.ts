@@ -1,19 +1,52 @@
 import "server-only";
 import { createHmac, createSign, timingSafeEqual } from "node:crypto";
+import { db } from "@/lib/db";
 
 const GITHUB_API = "https://api.github.com";
 
-export function githubAppConfigured() {
-  return Boolean(
-    process.env.GITHUB_APP_ID &&
-      process.env.GITHUB_APP_PRIVATE_KEY &&
-      process.env.GITHUB_APP_SLUG,
-  );
+export interface GitHubAppCredentials {
+  appId: string;
+  slug: string;
+  privateKey: string;
+  webhookSecret: string;
 }
 
-export function githubAppInstallUrl() {
-  const slug = process.env.GITHUB_APP_SLUG;
-  return slug ? `https://github.com/apps/${slug}/installations/new` : null;
+export async function getGitHubAppCredentials(): Promise<GitHubAppCredentials | null> {
+  if (
+    process.env.GITHUB_APP_ID &&
+    process.env.GITHUB_APP_PRIVATE_KEY &&
+    process.env.GITHUB_APP_SLUG
+  ) {
+    return {
+      appId: process.env.GITHUB_APP_ID.trim(),
+      slug: process.env.GITHUB_APP_SLUG.trim(),
+      privateKey: process.env.GITHUB_APP_PRIVATE_KEY,
+      webhookSecret: process.env.GITHUB_APP_WEBHOOK_SECRET ?? "",
+    };
+  }
+  try {
+    const row = await db.gitHubAppConfig.findUnique({
+      where: { id: "default" },
+    });
+    if (!row) return null;
+    return {
+      appId: row.appId,
+      slug: row.slug,
+      privateKey: row.privateKey,
+      webhookSecret: row.webhookSecret,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function githubAppConfigured(): Promise<boolean> {
+  return (await getGitHubAppCredentials()) !== null;
+}
+
+export async function githubAppInstallUrl(): Promise<string | null> {
+  const creds = await getGitHubAppCredentials();
+  return creds?.slug ? `https://github.com/apps/${creds.slug}/installations/new` : null;
 }
 
 function base64url(input: string | Buffer) {
@@ -25,16 +58,17 @@ function base64url(input: string | Buffer) {
 }
 
 /** Sign a short-lived RS256 JWT to authenticate as the GitHub App itself. */
-export function createAppJwt(): string {
-  const appId = process.env.GITHUB_APP_ID;
-  const rawKey = process.env.GITHUB_APP_PRIVATE_KEY;
-  if (!appId || !rawKey) {
+export async function createAppJwt(): Promise<string> {
+  const creds = await getGitHubAppCredentials();
+  if (!creds?.appId || !creds?.privateKey) {
     throw new Error("GitHub App credentials are not configured");
   }
-  const privateKey = rawKey.includes("\\n") ? rawKey.replace(/\\n/g, "\n") : rawKey;
+  const privateKey = creds.privateKey.includes("\\n")
+    ? creds.privateKey.replace(/\\n/g, "\n")
+    : creds.privateKey;
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const payload = base64url(JSON.stringify({ iat: now - 60, exp: now + 9 * 60, iss: appId }));
+  const payload = base64url(JSON.stringify({ iat: now - 60, exp: now + 9 * 60, iss: creds.appId }));
   const data = `${header}.${payload}`;
   const signer = createSign("RSA-SHA256");
   signer.update(data);
@@ -63,7 +97,7 @@ async function ghFetch<T>(path: string, token: string, init?: RequestInit): Prom
 }
 
 export async function getInstallationInfo(installationId: bigint) {
-  const jwt = createAppJwt();
+  const jwt = await createAppJwt();
   return ghFetch<{ id: number; account: { login: string; type: string } }>(
     `/app/installations/${installationId}`,
     jwt,
@@ -71,7 +105,7 @@ export async function getInstallationInfo(installationId: bigint) {
 }
 
 export async function getInstallationToken(installationId: bigint): Promise<string> {
-  const jwt = createAppJwt();
+  const jwt = await createAppJwt();
   const data = await ghFetch<{ token: string }>(
     `/app/installations/${installationId}/access_tokens`,
     jwt,
@@ -99,8 +133,12 @@ export async function listInstallationRepos(installationId: bigint): Promise<Ins
   return data.repositories ?? [];
 }
 
-export function verifyGitHubWebhookSignature(rawBody: string, signatureHeader: string | null): boolean {
-  const secret = process.env.GITHUB_APP_WEBHOOK_SECRET;
+export async function verifyGitHubWebhookSignature(
+  rawBody: string,
+  signatureHeader: string | null,
+): Promise<boolean> {
+  const creds = await getGitHubAppCredentials();
+  const secret = creds?.webhookSecret;
   if (!secret || !signatureHeader?.startsWith("sha256=")) return false;
   const expected = `sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`;
   const a = Buffer.from(signatureHeader);
